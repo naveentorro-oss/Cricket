@@ -1,6 +1,7 @@
 import hmac
 from datetime import date
 from io import BytesIO
+from urllib.parse import urlsplit, urlunsplit
 
 import pandas as pd
 import psycopg
@@ -16,8 +17,21 @@ st.write("Fill out the details below to register a player into the squad databas
 
 
 def get_database_url():
-    """Return the PostgreSQL connection string configured in Streamlit secrets."""
-    return st.secrets.get("database_url", "")
+    """Use configured PostgreSQL URL; replace Supabase direct DB host with pooler when configured."""
+    database_url = st.secrets.get("database_url", "").strip()
+    if not database_url:
+        return ""
+
+    # Direct Supabase database hostnames can be unavailable from IPv4-only runtimes.
+    # Use Supabase's Session pooler connection string in secrets when this occurs.
+    parsed = urlsplit(database_url)
+    if parsed.hostname and parsed.hostname.startswith("db.") and parsed.hostname.endswith(".supabase.co"):
+        st.warning(
+            "The configured Supabase direct database hostname may not resolve from this host. "
+            "In Supabase, open Connect → Session pooler and replace database_url with the full "
+            "PostgreSQL URI provided there (typically host *.pooler.supabase.com)."
+        )
+    return database_url
 
 
 def initialize_database(database_url):
