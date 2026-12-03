@@ -1,7 +1,9 @@
-import streamlit as st
-import pandas as pd
+import hmac
 from datetime import date
 from io import BytesIO
+
+import pandas as pd
+import streamlit as st
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.utils import get_column_letter
 from PIL import Image as PILImage
@@ -19,7 +21,7 @@ if "players" not in st.session_state:
 with st.form("player_entry_form", clear_on_submit=True):
     st.subheader("Personal Details")
     col1, col2 = st.columns(2)
-    
+
     with col1:
         full_name = st.text_input("Full Name *", placeholder="e.g., Virat Kohli")
         dob = st.date_input("Date of Birth", min_value=date(1970, 1, 1), max_value=date.today())
@@ -28,10 +30,10 @@ with st.form("player_entry_form", clear_on_submit=True):
             placeholder="e.g., 999 123 4567",
         )
         jersey_upper_size = st.selectbox(
-                    "Jersey Upper Size",
-                    ["Not specified", "XS", "S", "M", "L", "XL", "XXL", "XXXL"],
+            "Jersey Upper Size",
+            ["Not specified", "XS", "S", "M", "L", "XL", "XXL", "XXXL"],
         )
-    
+
     with col2:
         jersey_number = st.number_input("Jersey Number *", min_value=1, max_value=999, step=1)
         jersey_name = st.text_input("Jersey Name", placeholder="e.g., Virat Kohli")
@@ -50,14 +52,14 @@ with st.form("player_entry_form", clear_on_submit=True):
 
     st.subheader("Playing Profile")
     col3, col4 = st.columns(2)
-    
+
     with col3:
         role = st.selectbox(
             "Primary Role *",
             ["Batsman", "Bowler", "Batting All-Rounder", "Bowling All-Rounder", "Wicket-Keeper"]
         )
         batting_style = st.radio("Batting Style", ["Right-Handed", "Left-Handed"], horizontal=True)
-    
+
     with col4:
         bowling_style = st.selectbox(
             "Bowling Style",
@@ -148,9 +150,22 @@ if st.session_state.players:
             photo_buffers.append(photo_buffer)
 
     excel_file.seek(0)
-    st.download_button(
-        label="📥 Download squad Excel",
-        data=excel_file,
-        file_name="cricket_squad.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
+
+    # Only show the Excel download to users who know the admin password.
+    admin_password = st.secrets.get("admin_password", "")
+    if not admin_password:
+        st.warning("Excel download is disabled until the app owner configures the admin_password secret.")
+    else:
+        with st.sidebar:
+            st.subheader("Admin download")
+            entered_password = st.text_input("Admin password", type="password")
+
+        if entered_password and hmac.compare_digest(entered_password, admin_password):
+            st.download_button(
+                label="📥 Download squad Excel",
+                data=excel_file,
+                file_name="cricket_squad.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        elif entered_password:
+            st.error("Incorrect admin password.")
